@@ -20,10 +20,10 @@ button,input,select { font:inherit }
 #ownerAdminDialog { width:min(460px,calc(100% - 24px)); max-height:calc(100dvh - 32px); overflow:auto; margin:auto; padding:18px; border:1px solid #426255; border-radius:18px; background:#13241d; color:#edf4eb }
 #ownerAdminDialog::backdrop { background:#000a }
 #ownerAdminDialog header { display:flex; align-items:center; justify-content:space-between; gap:12px }
-#ownerAdminDialog form:not([method=dialog]),#ownerAdminDialog label,#ownerAdminFields { display:grid; gap:7px; margin-top:10px }
-#ownerAdminDialog [hidden] { display:none }
-#ownerAdminDialog input,#ownerAdminDialog select,#ownerAdminDialog textarea { width:100%; min-height:42px; padding:9px; border:1px solid #426255; border-radius:8px; background:#0b1512; color:inherit; font:inherit }
-#ownerAdminDialog button { min-height:42px; padding:8px 12px; border:1px solid #426255; border-radius:8px; color:inherit; background:#254537 }
+#ownerAdminDialog form:not([method=dialog]),#ownerAdminDialog label,#ownerAdminFields,.support-page form,.support-page label { display:grid; gap:7px; margin-top:10px }
+#ownerAdminDialog [hidden],.support-page [hidden] { display:none }
+#ownerAdminDialog input,#ownerAdminDialog select,#ownerAdminDialog textarea,.support-page select,.support-page textarea { width:100%; min-height:42px; padding:9px; border:1px solid #426255; border-radius:8px; background:#0b1512; color:inherit; font:inherit }
+#ownerAdminDialog button,.support-page button { min-height:42px; padding:8px 12px; border:1px solid #426255; border-radius:8px; color:inherit; background:#254537 }
 #ownerAdminStatus { margin:10px 0 0; color:#b3e8cc }
 #ownerAdminStatus[data-error] { color:#ff9e9e }
 #staffSupport { margin-top:18px; padding-top:12px; border-top:1px solid #426255 }
@@ -33,7 +33,7 @@ button,input,select { font:inherit }
 
 </style></head>
 <body>
-<h1>Админка SIM CARD GAME</h1>
+<h1 id="adminHeading">Админка SIM CARD GAME</h1>
 <p id="adminEntry" role="status">Проверяем аккаунт Telegram…</p>
 <button id="ownerAdminOpen" type="button" hidden>Открыть админку</button>
     <dialog id="ownerAdminDialog" aria-labelledby="ownerAdminTitle">
@@ -118,7 +118,23 @@ function calculateUzRarity(username) {
 }
 
 
-function setupOwnerMobileAdmin(role, request) {
+function setupModeratorSupport(request) {
+    const heading = document.getElementById('adminHeading');
+    const dialog = document.getElementById('ownerAdminDialog');
+    const support = document.getElementById('staffSupport');
+    const page = document.createElement('main');
+    page.className = 'support-page';
+    heading.textContent = 'Техподдержка';
+    document.title = 'Техподдержка · SIM CARD GAME';
+    support.querySelector('summary').remove();
+    page.append(...support.childNodes);
+    dialog.replaceWith(page);
+    document.getElementById('adminEntry').remove();
+    document.getElementById('ownerAdminOpen').remove();
+    setupStaffSupport(page,request);
+}
+
+function setupOwnerMobileAdmin(request) {
     const dialog = document.getElementById('ownerAdminDialog');
     const search = document.getElementById('ownerAdminSearch');
     const support = document.getElementById('staffSupport');
@@ -126,11 +142,6 @@ function setupOwnerMobileAdmin(role, request) {
         if (!dialog.open) dialog.showModal();
     });
     setupStaffSupport(support,request);
-    if (role === 'moderator') {
-        search.hidden = true;
-        support.open = true;
-        return;
-    }
     const grant = document.getElementById('ownerAdminGrant');
     const fields = document.getElementById('ownerAdminFields');
     const status = document.getElementById('ownerAdminStatus');
@@ -308,7 +319,6 @@ function setupStaffSupport(section, request) {
             loaded = true;
         });
     }
-    section.addEventListener('toggle',() => { if (section.open && !loaded) load(); });
     refresh.addEventListener('click',load);
     threads.addEventListener('change',() => void run(showThread));
     form.addEventListener('submit',event => {
@@ -325,6 +335,11 @@ function setupStaffSupport(section, request) {
             pendingReply = null;
         });
     });
+    if (section instanceof HTMLDetailsElement) {
+        section.addEventListener('toggle',() => { if (section.open && !loaded) load(); });
+    } else {
+        load();
+    }
 }
 
 (async () => {
@@ -352,8 +367,13 @@ function setupStaffSupport(section, request) {
    const label={owner:'Владелец',admin:'Администратор',moderator:'Модератор'}[role];
    if(!label||!identity.session)throw new Error('Админка доступна только сотрудникам игры.');
    session=identity.session;
+   const request=(command,adminArgs)=>api({action:'owner-admin',command,adminArgs});
+   if(role==='moderator'){
+     setupModeratorSupport(request);
+     return;
+   }
    document.getElementById('ownerAdminTitle').textContent='Админка · '+label;
-   setupOwnerMobileAdmin(role,(command,adminArgs)=>api({action:'owner-admin',command,adminArgs}));
+   setupOwnerMobileAdmin(request);
    opener.hidden=false;
    entry.textContent=label+' · ID '+identity.publicId;
    opener.click();
