@@ -21,12 +21,15 @@ button,input,select { font:inherit }
 #ownerAdminDialog::backdrop { background:#000a }
 #ownerAdminDialog header { display:flex; align-items:center; justify-content:space-between; gap:12px }
 #ownerAdminDialog form:not([method=dialog]),#ownerAdminDialog label,#ownerAdminFields { display:grid; gap:7px; margin-top:10px }
-#ownerAdminDialog #ownerAdminGrant[hidden] { display:none }
-#ownerAdminDialog label[hidden] { display:none }
-#ownerAdminDialog input,#ownerAdminDialog select { width:100%; min-height:42px; padding:9px; border:1px solid #426255; border-radius:8px; background:#0b1512; color:inherit; font-size:16px }
+#ownerAdminDialog [hidden] { display:none }
+#ownerAdminDialog input,#ownerAdminDialog select,#ownerAdminDialog textarea { width:100%; min-height:42px; padding:9px; border:1px solid #426255; border-radius:8px; background:#0b1512; color:inherit; font:inherit }
 #ownerAdminDialog button { min-height:42px; padding:8px 12px; border:1px solid #426255; border-radius:8px; color:inherit; background:#254537 }
 #ownerAdminStatus { margin:10px 0 0; color:#b3e8cc }
 #ownerAdminStatus[data-error] { color:#ff9e9e }
+#staffSupport { margin-top:18px; padding-top:12px; border-top:1px solid #426255 }
+#staffSupport summary { cursor:pointer; padding:10px 0; font-weight:700 }
+#staffMessages { max-height:220px; overflow:auto; overflow-wrap:anywhere; white-space:pre-wrap }
+#staffMessages p { margin:6px 0; padding:8px; border-radius:8px; background:#0b1512 }
 
 </style></head>
 <body>
@@ -46,11 +49,23 @@ button,input,select { font:inherit }
           <option value="number">SIM-номер</option><option value="number-888">Кристальный номер +888</option><option value="give-secret">Секретный номер</option>
           <option value="exclusive">Эксклюзив</option><option value="give-username">Юз</option>
           <option value="tag">Тег</option><option value="card">Карточку</option>
+          <option value="set-moderator">Доступ модератора</option>
         </select></label>
         <div id="ownerAdminFields"></div>
         <button type="submit">Выдать</button>
       </form>
       <p id="ownerAdminStatus" role="status"></p>
+      <details id="staffSupport">
+        <summary>Чаты поддержки</summary>
+        <button id="staffSupportRefresh" type="button">Обновить список</button>
+        <label>Чат<select id="staffThreads"></select></label>
+        <p id="staffSupportStatus" role="status"></p>
+        <div id="staffMessages" role="log" aria-label="Сообщения"></div>
+        <form id="staffSupportReply" hidden>
+          <label>Ответ<textarea name="body" maxlength="800" rows="3" required></textarea></label>
+          <button type="submit">Отправить</button>
+        </form>
+      </details>
     </dialog>
 
 <script>
@@ -103,9 +118,19 @@ function calculateUzRarity(username) {
 }
 
 
-function setupOwnerMobileAdmin(isOwner, request) {
+function setupOwnerMobileAdmin(role, request) {
     const dialog = document.getElementById('ownerAdminDialog');
     const search = document.getElementById('ownerAdminSearch');
+    const support = document.getElementById('staffSupport');
+    document.getElementById('ownerAdminOpen').addEventListener('click',() => {
+        if (!dialog.open) dialog.showModal();
+    });
+    setupStaffSupport(support,request);
+    if (role === 'moderator') {
+        search.hidden = true;
+        support.open = true;
+        return;
+    }
     const grant = document.getElementById('ownerAdminGrant');
     const fields = document.getElementById('ownerAdminFields');
     const status = document.getElementById('ownerAdminStatus');
@@ -131,7 +156,8 @@ function setupOwnerMobileAdmin(isOwner, request) {
             '<option value="' + key + '">' + escHtml(TAGS[key]?.label || key) + '</option>').join('') + '</select></label>',
         card: '<label>ID карточки<input name="cardId" placeholder="SIM-EXAMPLE" maxlength="40" required></label>'
             + rarity.replace('</select>','<option value="holo">Голографическая</option></select>')
-            + '<label>Тираж<input name="edition" type="number" min="1" step="1" value="1000" required></label><label>Номинал, SIM<input name="sim" type="number" min="0" max="99999" step="0.01" required></label><label>Дата выпуска<input name="release" type="date" required></label>' + price
+            + '<label>Тираж<input name="edition" type="number" min="1" step="1" value="1000" required></label><label>Номинал, SIM<input name="sim" type="number" min="0" max="99999" step="0.01" required></label><label>Дата выпуска<input name="release" type="date" required></label>' + price,
+        'set-moderator': '<label>Действие<select name="moderator"><option value="grant">Назначить модератором</option><option value="revoke">Снять роль модератора</option></select></label>'
     };
     function message(text, error = false) {
         status.textContent = text;
@@ -146,6 +172,7 @@ function setupOwnerMobileAdmin(isOwner, request) {
             return {rub,crystals};
         }
         if (action === 'premium') return {plan:value('plan')};
+        if (action === 'set-moderator') return {enabled:value('moderator') === 'grant'};
         if (action === 'tag') return {tagKey:value('tagKey'),equip:true};
         if (action === 'give-username') {
             const name = value('name'), rarity = calculateUzRarity(name);
@@ -191,9 +218,9 @@ function setupOwnerMobileAdmin(isOwner, request) {
         select.parentElement.hidden = !names.length;
     });
     fields.innerHTML = templates[command.value];
-    command.addEventListener('change',() => { fields.innerHTML = templates[command.value]; });
-    document.getElementById('ownerAdminOpen').addEventListener('click',() => {
-        if (isOwner() && !dialog.open) dialog.showModal();
+    command.addEventListener('change',() => {
+        fields.innerHTML = templates[command.value];
+        grantButton.textContent = command.value === 'set-moderator' ? 'Изменить роль' : 'Выдать';
     });
     search.addEventListener('submit',async event => {
         event.preventDefault();
@@ -221,11 +248,11 @@ function setupOwnerMobileAdmin(isOwner, request) {
         const stamp = JSON.stringify([action,args]);
         if (pending?.stamp !== stamp) pending = {stamp,id:crypto.randomUUID()};
         grantButton.disabled = true;
-        message('Выдаём награду…');
+        message(action === 'set-moderator' ? 'Обновляем роль…' : 'Выдаём награду…');
         try {
             await request(action === 'number-888' ? 'number' : action,{...args,requestId:pending.id});
             pending = null;
-            message('Выдано игроку ' + player.name + ' · ID ' + player.public_id);
+            message((action === 'set-moderator' ? 'Роль обновлена для ' : 'Выдано игроку ') + player.name + ' · ID ' + player.public_id);
         } catch (error) {
             if (error.status >= 400 && error.status < 500) pending = null;
             message(error.message || 'Не удалось выдать награду.',true);
@@ -233,13 +260,79 @@ function setupOwnerMobileAdmin(isOwner, request) {
     });
 }
 
+function setupStaffSupport(section, request) {
+    const threads = document.getElementById('staffThreads');
+    const messages = document.getElementById('staffMessages');
+    const status = document.getElementById('staffSupportStatus');
+    const form = document.getElementById('staffSupportReply');
+    const refresh = document.getElementById('staffSupportRefresh');
+    const submit = form.querySelector('button');
+    let loaded = false, busy = false, pendingReply;
+    function render(rows) {
+        messages.replaceChildren(...rows.map(row => {
+            const line = document.createElement('p');
+            line.textContent = (row.sender === 'player' ? 'Игрок' : 'Поддержка') + ' · ' + row.body;
+            return line;
+        }));
+        messages.scrollTop = messages.scrollHeight;
+        form.hidden = false;
+    }
+    async function showThread() {
+        messages.replaceChildren();
+        form.hidden = true;
+        if (!threads.value) return;
+        render(await request('support',{thread:threads.value}));
+    }
+    async function run(action) {
+        if (busy) return;
+        busy = true;
+        submit.disabled = refresh.disabled = threads.disabled = true;
+        status.textContent = 'Загрузка…';
+        try {
+            await action();
+            status.textContent = threads.options.length ? '' : 'Открытых чатов пока нет.';
+        } catch (error) {
+            status.textContent = error.message || 'Не удалось загрузить чат.';
+        } finally {
+            busy = false;
+            submit.disabled = refresh.disabled = threads.disabled = false;
+        }
+    }
+    function load() {
+        void run(async () => {
+            const selected = threads.value;
+            const rows = await request('support',{});
+            threads.replaceChildren(...rows.map(row => new Option(row.nickname,row.id)));
+            if (rows.some(row => row.id === selected)) threads.value = selected;
+            await showThread();
+            loaded = true;
+        });
+    }
+    section.addEventListener('toggle',() => { if (section.open && !loaded) load(); });
+    refresh.addEventListener('click',load);
+    threads.addEventListener('change',() => void run(showThread));
+    form.addEventListener('submit',event => {
+        event.preventDefault();
+        const body = form.elements.body.value.trim();
+        const thread = threads.value;
+        if (!body || !thread) return;
+        if (pendingReply?.body !== body || pendingReply.thread !== thread) {
+            pendingReply = {thread,body,requestId:crypto.randomUUID()};
+        }
+        void run(async () => {
+            render(await request('support',pendingReply));
+            form.reset();
+            pendingReply = null;
+        });
+    });
+}
 
 (async () => {
  const app=window.Telegram?.WebApp;
  const entry=document.getElementById('adminEntry');
  const opener=document.getElementById('ownerAdminOpen');
  const endpoint='https://wftudhjdehkdhcmtcjkl.supabase.co/functions/v1/telegram-game';
- let session='', owner=false;
+ let session='';
  async function api(body) {
    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
      cache:'no-store',body:JSON.stringify({...body,session})});
@@ -255,12 +348,14 @@ function setupOwnerMobileAdmin(isOwner, request) {
  app.ready();
  try {
    const identity=await api({action:'owner-admin-login',initData:app.initData});
-   if(!identity.gameOwner||identity.publicId!=='dev'||!identity.session)throw new Error('Админка доступна только владельцу dev.');
-   owner=true;
+   const role=identity.role || (identity.gameOwner ? 'owner' : '');
+   const label={owner:'Владелец',admin:'Администратор',moderator:'Модератор'}[role];
+   if(!label||!identity.session)throw new Error('Админка доступна только сотрудникам игры.');
    session=identity.session;
-   setupOwnerMobileAdmin(()=>owner,(command,adminArgs)=>api({action:'owner-admin',command,adminArgs}));
+   document.getElementById('ownerAdminTitle').textContent='Админка · '+label;
+   setupOwnerMobileAdmin(role,(command,adminArgs)=>api({action:'owner-admin',command,adminArgs}));
    opener.hidden=false;
-   entry.textContent='Аккаунт dev подтверждён.';
+   entry.textContent=label+' · ID '+identity.publicId;
    opener.click();
  } catch(error){entry.textContent=error.message||'Не удалось открыть админку.';}
 })();
