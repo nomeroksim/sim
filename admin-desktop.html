@@ -7,10 +7,12 @@
 <meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex,nofollow">
 <title>SIMGAME — Админка</title>
+<link rel="preconnect" href="https://wftudhjdehkdhcmtcjkl.supabase.co" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Martian+Mono:wght@400;600&family=Roboto+Condensed:wght@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700;800&family=Manrope:wght@500;600;700;800&family=Martian+Mono:wght@400;600&family=Roboto+Condensed:wght@700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 :root{
   --bg:#0A0F0D;--surface:rgba(255,255,255,.05);--surface2:rgba(255,255,255,.09);
@@ -1362,7 +1364,7 @@ async function login() {
   const err = $('#lgErr'); err.hidden = true;
   const username = $('#lgUser').value.trim(), password = $('#lgPass').value;
   if (!username || !password) { err.textContent = 'Введи юзернейм и пароль.'; err.hidden = false; return; }
-  const {data,error} = await _supabase.rpc('admin_desktop_web_login',{p_username:username,p_password:password});
+  const {data,error} = await _supabase.rpc('admin_desktop_bootstrap',{p_username:username,p_password:password});
   if (error) throw error;
   if (data?.status !== 'ok' || !/^pw\.[a-f0-9]{64}$/.test(data.session || '')) {
     err.textContent = ({
@@ -1381,7 +1383,7 @@ async function boot() {
     const session = adminSessionToken();
     localStorage.removeItem('sg_admin_pid');
     if (session) {
-      const {data,error} = await _supabase.rpc('admin_desktop_web_session',{p_token:session});
+      const {data,error} = await _supabase.rpc('admin_desktop_bootstrap',{p_token:session});
       if (data?.telegram_admin) { start(data); return; }
       if (!error) sessionStorage.removeItem(ADMIN_DESKTOP_SESSION_SLOT);
     }
@@ -1412,7 +1414,8 @@ async function start(p) {
     }
     $('#uzPid').closest('label').firstChild.textContent = 'ID игрока Telegram';
   }
-  initExc(); show(S.tab);
+  if (p.roster) renderTelegramRoster(p.roster,'',0);
+  show(S.tab);
   if (!p.telegram_admin) await loadBrowserPlayers();
 }
 function show(t) {
@@ -1430,16 +1433,19 @@ function show(t) {
   if (t === 'cards') openCollectorAdmin(); if (t === 'promo') loadPromos(); if (t === 'bp') loadBp(); if (t === 'exc') loadIssued(); if (t === 'uz') loadUz(); if (t === 'secret') { renderSx(); loadSx(); }
   if (t === 'chats') void refreshSupportAdmin();
   if (t === 'crystals') void loadCrystalsAdmin();
-  if (t === 'tgplayers') void loadTelegramPlayers();
+  if (t === 'tgplayers') void loadTelegramPlayers(telegramPlayers.offset);
   if (t === 'launch') void refreshLaunchAdmin();
   if (t === 'stats') void loadTelegramStats();
-  if (t === 'exc') excWho();
+  if (t === 'exc') {
+    if (!$('#exOp').options.length) initExc();
+    excWho();
+  }
   if (t === 'bp') bpWho();
 }
 
 /* ═══ загрузка ═══ */
 async function reload() {
-  if (S.tab === 'tgplayers') return loadTelegramPlayers(telegramPlayers.offset);
+  if (S.tab === 'tgplayers') return loadTelegramPlayers(telegramPlayers.offset,true);
   if (S.tab === 'launch') return refreshLaunchAdmin();
   if (S.tab === 'stats') return loadTelegramStats();
   if (S.me?.telegram_admin) return show(S.tab);
@@ -1537,45 +1543,62 @@ function renderTelegramPlayer(p) {
     <div class="tg-player-actions"><button type="button" class="btn sm" data-a="tg-player" data-id="${esc(p.id)}" data-scope="${esc(p.scope)}">Управлять</button>${displayId ? `<button type="button" class="btn sm" data-a="copy" data-v="${esc(displayId)}">${ic('copy',14)} ID профиля</button>` : ''}</div>
   </article>`;
 }
-async function loadTelegramPlayers(offset = 0) {
-  if (!isOwner(S.me)) return;
-  const generation = ++telegramPlayers.generation;
-  const status = $('#tgPlayersStatus'), list = $('#tgPlayersList');
-  const back = $('#tgPlayersBack'), next = $('#tgPlayersNext'), permission = $('#tgPlayersPermission');
+function renderTelegramRoster(data,query,offset) {
+  const players = telegramPlayers.rows = data.players;
+  telegramPlayers.offset = offset;
+  telegramPlayers.rendered = {query,offset,readAt:Date.now()};
+  $('#tgPlayersList').innerHTML = players.map(renderTelegramPlayer).join('');
   const pagination = $('#tgPlayersPages');
-  status.textContent = 'Загружаем игроков…';
+  pagination.hidden = offset===0 && !data.hasMore;
+  $('#tgPlayersStatus').textContent = players.length
+    ? pagination.hidden ? '' : 'Показаны ' + (offset + 1) + '–' + (offset + players.length)
+    : 'Игроки не найдены.';
+  $('#tgPlayersBack').disabled = offset === 0;
+  $('#tgPlayersNext').disabled = !data.hasMore;
+}
+async function loadTelegramPlayers(offset = 0, force = false) {
+  if (!isOwner(S.me)) return;
+  const query = telegramPlayers.query;
+  const shown = telegramPlayers.rendered;
+  const samePage = shown?.query === query && shown?.offset === offset;
+  const pending = telegramPlayers.pending;
+  if (pending?.query === query && pending?.offset === offset) return;
+  if (!force && !pending && samePage && Date.now()-shown.readAt < 12000) return;
+  const generation = ++telegramPlayers.generation;
+  telegramPlayers.pending = {query,offset};
+  const status = $('#tgPlayersStatus'), permission = $('#tgPlayersPermission');
   permission.hidden = true;
-  pagination.hidden = true;
-  back.disabled = next.disabled = true;
-  list.replaceChildren();
+  if (!samePage) {
+    telegramPlayers.rendered = null;
+    status.textContent = 'Загружаем игроков…';
+    $('#tgPlayersPages').hidden = true;
+    $('#tgPlayersBack').disabled = $('#tgPlayersNext').disabled = true;
+    $('#tgPlayersList').replaceChildren();
+  }
   try {
     const {data,error} = await adminRpc('admin_telegram_players',{
-      p_query:telegramPlayers.query,p_offset:offset
+      p_query:query,p_offset:offset
     });
     if (generation !== telegramPlayers.generation) return;
     if (error) throw error;
-    telegramPlayers.offset = offset;
-    const players = telegramPlayers.rows = data.players;
-    list.innerHTML = players.map(renderTelegramPlayer).join('');
-    pagination.hidden = offset===0 && !data.hasMore;
-    status.textContent = players.length ? pagination.hidden ? '' : 'Показаны ' + (offset + 1) + '–' + (offset + players.length) : 'Игроки не найдены.';
-    back.disabled = offset === 0;
-    next.disabled = !data.hasMore;
+    renderTelegramRoster(data,query,offset);
   } catch (error) {
     if (generation !== telegramPlayers.generation) return;
     permission.hidden = error.code !== '42501';
     status.textContent = error.message || 'Не удалось загрузить игроков Telegram.';
+  } finally {
+    if (generation === telegramPlayers.generation) telegramPlayers.pending = null;
   }
 }
 $('#tgPlayersSearch').addEventListener('submit',event => {
   event.preventDefault();
   telegramPlayers.query = $('#tgPlayersQuery').value.trim();
-  void loadTelegramPlayers();
+  void loadTelegramPlayers(0,true);
 });
 document.addEventListener('visibilitychange',() => {
   if (!document.hidden && S.tab === 'tgplayers' && isOwner(S.me)) void loadTelegramPlayers(telegramPlayers.offset);
 });
-$('#tgPlayersRefresh').addEventListener('click',() => void loadTelegramPlayers(telegramPlayers.offset));
+$('#tgPlayersRefresh').addEventListener('click',() => void loadTelegramPlayers(telegramPlayers.offset,true));
 $('#tgPlayersBack').addEventListener('click',() => void loadTelegramPlayers(Math.max(0,telegramPlayers.offset-40)));
 $('#tgPlayersNext').addEventListener('click',() => void loadTelegramPlayers(telegramPlayers.offset+40));
 function reopenAdminLogin() {
@@ -1589,6 +1612,7 @@ const head = t => `<div class="shead"><h3>${t}</h3><div class="sp"></div><button
 async function telegramPlayerRequest(id,scope,action,args={}) {
   const {data,error}=await adminRpc('admin_telegram_player_action',{p_id:id,p_scope:scope,p_action:action,p_args:args});
   if(error) throw error;
+  if (action !== 'view' && telegramPlayers.rendered) telegramPlayers.rendered.readAt = 0;
   return data;
 }
 async function testTelegramOperation(id,scope,action,args) {
@@ -2304,23 +2328,26 @@ async function delPromo(id) {
 }
 
 /* ═══ статистика ═══ */
-let telegramStatsRequest = 0;
+let telegramStatsLoading = false;
 const telegramStatsRows = new Map();
 async function loadTelegramStats() {
-  if (!isOwner(S.me)) return;
-  const request = ++telegramStatsRequest;
+  if (!isOwner(S.me) || telegramStatsLoading) return;
+  telegramStatsLoading = true;
   const status = $('#stStatus');
-  status.hidden = false;
-  status.textContent = 'Загружаем статистику Telegram…';
+  if (!$('#stTotals').childElementCount) {
+    status.hidden = false;
+    status.textContent = 'Загружаем статистику Telegram…';
+  }
   try {
     const {data,error} = await adminRpc('admin_telegram_stats');
-    if (request !== telegramStatsRequest) return;
     if (error) throw error;
     renderTelegramStats(data);
     status.hidden = true;
   } catch (error) {
-    if (request !== telegramStatsRequest) return;
+    status.hidden = false;
     status.textContent = error.message || 'Не удалось загрузить статистику Telegram.';
+  } finally {
+    telegramStatsLoading = false;
   }
 }
 function renderTelegramStats({totals,roundLeaders,wealthLeaders}) {
@@ -2684,7 +2711,9 @@ document.addEventListener('click', e => {
     case 'login': lock(t, login); break;
     case 'logout': lock(t,logout); break;
     case 'reload': lock(t, async () => { await reload(); toast('Данные обновлены'); }); break;
-    case 'tab': show(t.dataset.t); window.scrollTo({ top: 0 }); break;
+    case 'tab':
+      if (S.tab !== t.dataset.t) { show(t.dataset.t); window.scrollTo({ top: 0 }); }
+      break;
     case 'close': closeSheet(); break;
     case 'copy': copy(t.dataset.v); break;
     case 'player': openPlayer(id); break;
@@ -2855,15 +2884,17 @@ async function refreshSupportAdmin() {
   if (S.tab !== 'chats' || !isOwner(S.me) || supportAdmin.busy || supportAdmin.reading || document.hidden) return;
   const turn = supportAdmin.version;
   const status = $('#supportAdminStatus');
+  const thread = supportAdmin.thread;
   supportAdmin.reading = true;
   try {
-    const { data, error } = await adminRpc('game_support_admin');
+    const [{data,error},messages] = await Promise.all([
+      adminRpc('game_support_admin'),
+      thread ? adminRpc('game_support_admin',{p_thread:thread}) : null
+    ]);
     if (error) throw error;
     if (turn !== supportAdmin.version || S.tab !== 'chats') return;
     renderSupportThreads(data || []);
-    const thread = supportAdmin.thread;
-    if (thread) {
-      const messages = await adminRpc('game_support_admin',{p_thread:thread});
+    if (messages && supportAdmin.thread === thread) {
       if (messages.error) throw messages.error;
       if (turn !== supportAdmin.version || S.tab !== 'chats') return;
       renderSupportAdminMessages(thread,messages.data || []);
