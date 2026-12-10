@@ -93,7 +93,7 @@
   .meta { justify-content: flex-start; color: var(--muted); font-size: clamp(11px, 2.4vw, 19px); min-height: 24px; }
   .meta.profile { color: #ffd269; font-weight: 700; }
   .meta-icon { font-size: 1.3em; line-height: 1; }
-  .roll-layout { display: grid; gap: 10px; max-width: 372px; margin: auto; }
+  .roll-layout { display: grid; gap: 10px; max-width: 260px; margin: auto; }
   .embedded .roll-layout { max-width: clamp(210px, calc(100dvh - 148px), 372px); }
   .roll-balance { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
   .roll-balance strong { color: #e7a6ff; font-variant-numeric: tabular-nums; }
@@ -206,12 +206,12 @@
   const cost = 850000;
   const crystalChance = 5;
   const examples = [
-    { handle: 'orbital', tier: 'Обычный', palette: 'common', chance: 62, rubles: 250000, crystals: 60 },
-    { handle: 'vector', tier: 'Редкий', palette: 'rare', chance: 26, rubles: 800000, crystals: 200 },
-    { handle: 'tokyo', tier: 'Эпический', palette: 'epic', chance: 10, rubles: 2000000, crystals: 500 },
-    { handle: 'vip', tier: 'Легенда', palette: 'legend', chance: 1.8, rubles: 6000000, crystals: 1500 },
-    { handle: 'n7', tier: 'Мифический', palette: 'mythic', chance: 0.18, rubles: 22000000, crystals: 5500 },
-    { handle: 'd', tier: 'Эксклюзив', palette: '', chance: 0.02, rubles: 90000000, crystals: 22500 }
+    { handle: 'orbital', tier: 'Обычный', palette: 'common', chance: 76, rubles: 250000, crystals: 60 },
+    { handle: 'vector', tier: 'Редкий', palette: 'rare', chance: 19, rubles: 800000, crystals: 200 },
+    { handle: 'tokyo', tier: 'Эпический', palette: 'epic', chance: 4.5, rubles: 2000000, crystals: 500 },
+    { handle: 'vip', tier: 'Легенда', palette: 'legend', chance: 0.47, rubles: 6000000, crystals: 1500 },
+    { handle: 'n7', tier: 'Мифический', palette: 'mythic', chance: 0.029, rubles: 22000000, crystals: 5500 },
+    { handle: 'd', tier: 'Эксклюзив', palette: '', chance: 0.001, rubles: 90000000, crystals: 22500 }
   ];
   const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
   const formatPrice = new Intl.NumberFormat('ru-RU');
