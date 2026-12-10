@@ -900,19 +900,19 @@ async function setShownTags(p, list) {
 
 /* ═══ номера: код игры (подставляется из game.html при сборке) ═══ */
 const DEFAULT_OPERATORS = [
-    { id: 'mts',      code: '910', name: 'МТС',     country: '🇷🇺 Россия', color: '#e63946', textColor: '#fff', short: 'МТС', enabled: true },
-    { id: 'mts2',     code: '911', name: 'МТС',     country: '🇷🇺 Россия', color: '#e63946', textColor: '#fff', short: 'МТС', enabled: true },
-    { id: 'mts3',     code: '915', name: 'МТС',     country: '🇷🇺 Россия', color: '#e63946', textColor: '#fff', short: 'МТС', enabled: true },
-    { id: 'megafon',  code: '928', name: 'Мегафон', country: '🇷🇺 Россия', color: '#16a34a', textColor: '#fff', short: 'МФ',  enabled: true },
-    { id: 'megafon2', code: '924', name: 'Мегафон', country: '🇷🇺 Россия', color: '#16a34a', textColor: '#fff', short: 'МФ',  enabled: true },
-    { id: 'megafon3', code: '926', name: 'Мегафон', country: '🇷🇺 Россия', color: '#16a34a', textColor: '#fff', short: 'МФ',  enabled: true },
-    { id: 'beeline',  code: '977', name: 'Билайн',  country: '🇷🇺 Россия', color: '#facc15', textColor: '#111', short: 'Б',   enabled: true },
-    { id: 'beeline2', code: '905', name: 'Билайн',  country: '🇷🇺 Россия', color: '#facc15', textColor: '#111', short: 'Б',   enabled: true },
-    { id: 'beeline3', code: '900', name: 'Билайн',  country: '🇷🇺 Россия', color: '#facc15', textColor: '#111', short: 'Б',   enabled: true },
-    { id:'t2', code:'953', name:'Т2', country:'🇷🇺 Россия', color:'#33343e', short:'Т2', enabled:true },
-    { id:'yota', code:'901', name:'Yota', country:'🇷🇺 Россия', color:'#096fb4', short:'YO', enabled:true },
-    { id:'sber', code:'995', name:'СберМобайл', country:'🇷🇺 Россия', color:'#167853', short:'СМ', enabled:true },
-    { id:'tmobile', code:'996', name:'Т-Мобайл', country:'🇷🇺 Россия', color:'#e4be47', textColor:'#17150e', short:'ТМ', enabled:true },
+    { id: 'mts',      code: '910', name: 'МТК',     country: '🇷🇺 Россия', color: '#e63946', textColor: '#fff', short: 'МТК', enabled: true },
+    { id: 'mts2',     code: '911', name: 'МТК',     country: '🇷🇺 Россия', color: '#e63946', textColor: '#fff', short: 'МТК', enabled: true },
+    { id: 'mts3',     code: '915', name: 'МТК',     country: '🇷🇺 Россия', color: '#e63946', textColor: '#fff', short: 'МТК', enabled: true },
+    { id: 'megafon',  code: '928', name: 'Мегасвязь', country: '🇷🇺 Россия', color: '#16a34a', textColor: '#fff', short: 'МС',  enabled: true },
+    { id: 'megafon2', code: '924', name: 'Мегасвязь', country: '🇷🇺 Россия', color: '#16a34a', textColor: '#fff', short: 'МС',  enabled: true },
+    { id: 'megafon3', code: '926', name: 'Мегасвязь', country: '🇷🇺 Россия', color: '#16a34a', textColor: '#fff', short: 'МС',  enabled: true },
+    { id: 'beeline',  code: '977', name: 'Билинк',  country: '🇷🇺 Россия', color: '#facc15', textColor: '#111', short: 'Б',   enabled: true },
+    { id: 'beeline2', code: '905', name: 'Билинк',  country: '🇷🇺 Россия', color: '#facc15', textColor: '#111', short: 'Б',   enabled: true },
+    { id: 'beeline3', code: '900', name: 'Билинк',  country: '🇷🇺 Россия', color: '#facc15', textColor: '#111', short: 'Б',   enabled: true },
+    { id:'t2', code:'953', name:'Теледва', country:'🇷🇺 Россия', color:'#33343e', short:'ТД', enabled:true },
+    { id:'yota', code:'901', name:'Юта', country:'🇷🇺 Россия', color:'#096fb4', short:'Ю', enabled:true },
+    { id:'sber', code:'995', name:'Сберсвязь', country:'🇷🇺 Россия', color:'#167853', short:'СС', enabled:true },
+    { id:'tmobile', code:'996', name:'Т Связь', country:'🇷🇺 Россия', color:'#e4be47', textColor:'#17150e', short:'ТС', enabled:true },
 ];
 const OPERATORS = DEFAULT_OPERATORS;
         const RARITIES = [
@@ -1136,7 +1136,7 @@ const OPERATORS = DEFAULT_OPERATORS;
                 return { op: '-', opObj: { code: '-', name: 'SECRET', country: '🌌 Неизвестно' }, digits: chosen.split('').map(Number), formatted: chosen, rarity: rarity, isSecretVariant: chosen };
             }
             const pool = OPERATORS.filter(o => o.enabled !== false);
-const opObj = pool.length ? pool[Math.floor(Math.random() * pool.length)] : { code: '000', name: 'МТС', country: '🇷🇺 Россия', color: '#666', textColor: '#fff', short: 'МТС' };
+const opObj = pool.length ? pool[Math.floor(Math.random() * pool.length)] : { code: '000', name: 'МТК', country: '🇷🇺 Россия', color: '#666', textColor: '#fff', short: 'МТК' };
             const digits = generateDigitsForRarity(rarity);
             const formatted = `+7 ${opObj.code} ${digits[0]}${digits[1]}${digits[2]}-${digits[3]}${digits[4]}-${digits[5]}${digits[6]}`;
             return { op: opObj.code, opObj, digits, formatted, rarity };
@@ -1176,8 +1176,8 @@ const RARX = {
   mythic:{label:'Мифическая',color:'#FF7466',rank:5,base:2600000}, exclusive:{label:'Эксклюзивная',color:'#FF6FB5',rank:6,base:4800000}
 };
 const RORDER = Object.keys(RARX);
-const OPSX = { mts:{name:'МТС'}, megafon:{name:'МегаФон'}, beeline:{name:'Билайн'}, tele2:{name:'Tele2'}, secret:{name:'SECRET'} };
-const OP_GAME = { mts:'МТС', megafon:'Мегафон', beeline:'Билайн', tele2:'Tele2', secret:'SECRET' };
+const OPSX = { mts:{name:'МТК'}, megafon:{name:'Мегасвязь'}, beeline:{name:'Билинк'}, tele2:{name:'Теледва'}, secret:{name:'SECRET'} };
+const OP_GAME = { mts:'МТК', megafon:'Мегасвязь', beeline:'Билинк', tele2:'Теледва', secret:'SECRET' };
 const RAR_TO_GAME = { common:'common', rare:'rare', epic:'epic', legendary:'legendary', mythic:'mythic', exclusive:'secret' };
 const CHIPS = {
   silver:{label:'Серебро',short:'SILVER',mult:1,stops:['#F2F4F2','#C6CCC6','#8E968E'],line:'rgba(20,26,22,.5)'},
