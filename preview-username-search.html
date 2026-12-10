@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Крутка юзов — предпросмотр</title>
+<script>
+  if (new URLSearchParams(location.search).get('embedded') === '1') {
+    document.documentElement.classList.add('embedded');
+  }
+</script>
+<style>
+  :root {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    color: #f7f5f3;
+    background: #0c0b10;
+    --muted: #b6b0bb;
+    --surface: #151318;
+    --gem: #d778fb;
+    --loss: #ff8a84;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { max-width: 860px; margin: auto; padding: clamp(20px, 5vw, 48px) clamp(12px, 4vw, 32px); }
+  h1 { margin: 0 0 20px; font-size: clamp(26px, 5vw, 40px); letter-spacing: -.045em; }
+  .embedded main { padding-top: 12px; }
+  .embedded h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 2vw, 18px); }
+  .card {
+    --accent: #ff69b8;
+    --light: #ffa8d4;
+    --fill: #ef329b;
+    display: grid;
+    min-width: 0;
+    gap: clamp(10px, 2.5vw, 22px);
+    padding: clamp(9px, 2.4vw, 20px);
+    border: 1px solid color-mix(in srgb, var(--fill) 63%, var(--surface));
+    border-radius: clamp(16px, 3.2vw, 28px);
+    background: linear-gradient(155deg, color-mix(in srgb, var(--fill) 6%, var(--surface)), var(--surface) 44%);
+  }
+  .card.legend { --accent: #ffd269; --light: #ffe8a5; --fill: #f9b72a; }
+  .card-top, .valuation, .meta { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+  .tier, .length {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; border: 1px solid color-mix(in srgb, var(--accent) 56%, transparent);
+    border-radius: 999px; font-weight: 700; color: var(--accent);
+    background: color-mix(in srgb, var(--fill) 9%, #171219);
+  }
+  .tier { padding: .38em .7em; font-size: clamp(11px, 2.5vw, 22px); }
+  .tier-icon { font-size: 1.28em; line-height: 1; }
+  .favorite {
+    display: grid; place-items: center; flex: none;
+    width: clamp(40px, 6vw, 54px); aspect-ratio: 1; padding: 0;
+    border: 1px solid #ffffff32; border-radius: 16px;
+    background: #110f14; color: inherit; font: inherit; font-size: clamp(23px, 4vw, 31px);
+    cursor: pointer; transition: background .2s, color .2s, border-color .2s;
+  }
+  .favorite:hover, .favorite[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--fill) 14%, #110f14); }
+  .favorite:focus-visible { outline: 2px solid var(--light); outline-offset: 3px; }
+  .plate {
+    position: relative; isolation: isolate; overflow: hidden;
+    min-height: clamp(108px, 24vw, 190px); display: grid; place-content: center; justify-items: center;
+    gap: clamp(7px, 1.7vw, 15px); padding: 6px;
+    border: 1px solid var(--fill); border-radius: clamp(14px, 3vw, 26px);
+    background:
+      radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--fill) 28%, transparent), transparent 68%),
+      radial-gradient(circle at 50% 65%, transparent 58%, color-mix(in srgb, var(--fill) 18%, transparent) 58.35%, transparent 58.7%),
+      radial-gradient(circle at 50% 65%, transparent 74%, color-mix(in srgb, var(--fill) 23%, transparent) 74.4%, transparent 74.8%),
+      #130f15;
+    box-shadow: inset 0 0 20px color-mix(in srgb, var(--fill) 14%, transparent), 0 0 16px color-mix(in srgb, var(--fill) 15%, transparent);
+  }
+  .plate::before {
+    content: ""; position: absolute; inset: 0 8% auto; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--light), transparent);
+    box-shadow: 0 0 10px var(--fill);
+  }
+  .handle { margin: 0; color: var(--accent); font-size: clamp(35px, 9.5vw, 77px); font-weight: 800; letter-spacing: -.06em; line-height: 1; }
+  .length { max-width: 100%; padding: .35em .62em; font-size: clamp(10px, 2.15vw, 19px); white-space: nowrap; }
+  .dots { display: inline-flex; gap: clamp(2px, .7vw, 6px); }
+  .dots i { width: clamp(4px, 1.35vw, 12px); aspect-ratio: 1; border-radius: 50%; background: var(--fill); opacity: .31; }
+  .dots .lit { opacity: 1; }
+  .label { display: block; color: var(--muted); font-size: clamp(12px, 2.5vw, 21px); margin-bottom: 4px; }
+  .value { display: flex; align-items: center; gap: .22em; font-size: clamp(17px, 4.65vw, 40px); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.035em; }
+  .gem { color: var(--gem); font-size: .73em; }
+  .delta { padding: .25em .42em; border-radius: .55em; color: var(--loss); background: #522729; font-size: clamp(10px, 2.5vw, 22px); font-weight: 700; white-space: nowrap; }
+  .meta { justify-content: flex-start; color: var(--muted); font-size: clamp(11px, 2.4vw, 19px); min-height: 24px; }
+  .meta.profile { color: #ffd269; font-weight: 700; }
+  .meta-icon { font-size: 1.3em; line-height: 1; }
+  .roll-layout { display: grid; gap: 10px; max-width: 372px; margin: auto; }
+  .embedded .roll-layout { max-width: clamp(210px, calc(100dvh - 148px), 372px); }
+  .roll-balance { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+  .roll-balance strong { color: #e7a6ff; font-variant-numeric: tabular-nums; }
+  .roll-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 42px; }
+  .roll-skip { min-height: 42px; padding: 0 12px; border: 1px solid #645175; border-radius: 999px; background: #271d32; color: #eadbfa; font: 650 12px "Segoe UI", sans-serif; cursor: pointer; }
+  .roll-skip[hidden] { display: none; }
+  .roll-button {
+    width: 100%; min-height: 48px; border: 1px solid #e6b3ff; border-radius: 12px;
+    background: linear-gradient(110deg, #ebc8ff, #bf8ef2); color: #241134;
+    font-family: inherit; font-size: 15px; font-weight: 750; cursor: pointer;
+  }
+  .roll-button:hover:not(:disabled) { background: #efd0ff; }
+  .roll-button:focus-visible, .roll-skip:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .roll-button:disabled { opacity: .6; cursor: default; }
+  .roll-status { color: var(--muted); font-size: 13px; margin: 0; }
+  .roll-result .card, .cards .card { aspect-ratio: 1; grid-template-rows: 34px minmax(0, 1fr) 55px 24px; gap: 10px; padding: 14px; }
+  .roll-result .plate, .cards .plate { min-height: 0; }
+  .roll-result .handle { font-size: clamp(34px, 9.5vw, 52px); font-variant-numeric: tabular-nums; }
+  .roll-result .tier { width: fit-content; }
+  .roll-result .value { font-size: clamp(23px, 5vw, 32px); }
+  .roll-result .label { font-size: 13px; }
+  .roll-result .card.neutral { --accent: #d9bcee; --fill: #9272a5; --light: #f1d8ff; }
+  .roll-result .neutral .handle { font-family: ui-monospace, Consolas, monospace; letter-spacing: 0; }
+  .roll-result .card.neutral :is(.length, .valuation, .label, .meta) { visibility: hidden; }
+  .roll-result .card.common { --accent: #c0c3e0; --fill: #919bcf; --light: #e5e8ff; }
+  .card.rare { --accent: #92dbff; --fill: #428ce1; --light: #c8efff; }
+  .card.epic { --accent: #d3a6ff; --fill: #a754ed; --light: #efd9ff; }
+  .card.mythic { --accent: #ff9a82; --fill: #ec5949; --light: #ffd2be; }
+  .roll-result .revealed .plate::before { animation: roll-reveal 480ms ease-out both; }
+  .valuation .delta { background: #ffffff10; color: var(--muted); font-size: clamp(11px, 2.7vw, 14px); }
+  .valuation .delta.crystal { background: #4a2d62; color: #efc4ff; }
+  .examples-title { margin: 34px 0 12px; font-size: 19px; }
+  .economy { margin: 24px 0; padding: 14px; border: 1px solid #ffffff27; border-radius: 16px; background: var(--surface); }
+  .economy summary { cursor: pointer; font-weight: 700; }
+  .economy p { color: var(--muted); font-size: 13px; }
+  .economy table { width: 100%; border-collapse: collapse; font-size: clamp(11px, 2.9vw, 15px); font-variant-numeric: tabular-nums; }
+  .economy th, .economy td { padding: 8px 4px; text-align: right; border-bottom: 1px solid #ffffff20; }
+  .economy tr > :first-child { text-align: left; }
+  @media (max-width: 520px) { .cards { grid-template-columns: minmax(0, 372px); justify-content: center; } }
+  @keyframes roll-reveal { from { opacity: 0; transform: scaleX(.22); } to { opacity: 1; transform: scaleX(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    .favorite { transition: none; }
+    .roll-result .revealed .plate::before { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Крутка юзов</h1>
+  <section class="roll-layout" aria-label="Демонстрационная крутка">
+    <div class="roll-balance"><span>Демо-баланс</span><strong id="roll-balance">85 000 000 ₽</strong></div>
+    <div class="roll-result" id="roll-result"></div>
+    <div class="roll-toolbar">
+      <p class="roll-status" id="roll-status" role="status">Нажми «Крутить», чтобы найти юз.</p>
+      <button class="roll-skip" id="roll-skip" type="button" hidden>Пропустить</button>
+    </div>
+    <button class="roll-button" id="roll-button" type="button">Крутить за 850 000 ₽</button>
+  </section>
+  <details class="economy">
+    <summary>Шансы и цены</summary>
+    <p>Сначала определяется редкость. Затем в 5% случаев выпадает кристальная копия этой редкости, в остальных 95% — рублёвый юз.</p>
+    <table aria-label="Шансы и оценки по редкости">
+      <thead><tr><th>Редкость</th><th>Шанс</th><th>Рубли</th><th>Кристаллы</th></tr></thead>
+      <tbody id="roll-odds"></tbody>
+    </table>
+  </details>
+  <h2 class="examples-title">Один юз в двух версиях</h2>
+  <div class="cards">
+    <article class="card legend">
+      <header class="card-top">
+        <span class="tier"><span class="tier-icon" aria-hidden="true">✧</span> Легенда</span>
+        <button class="favorite" type="button" aria-label="Избранное: рублёвый @vip" aria-pressed="false">☆</button>
+      </header>
+      <div class="plate">
+        <h2 class="handle">@vip</h2>
+        <span class="length">3 символа <span class="dots" aria-hidden="true"><i class="lit"></i><i class="lit"></i><i class="lit"></i><i></i><i></i><i></i><i></i></span></span>
+      </div>
+      <div>
+        <span class="label">Стоимость</span>
+        <div class="valuation"><strong class="value"><span class="gem" aria-hidden="true"></span><span>6 000 000 ₽</span></strong><span class="delta">Рубли</span></div>
+      </div>
+      <footer class="meta">Рублёвый юз</footer>
+    </article>
+    <article class="card legend" id="legend-example">
+      <header class="card-top">
+        <span class="tier"><span class="tier-icon" aria-hidden="true">✧</span> Легенда</span>
+        <button class="favorite" type="button" aria-label="Избранное: кристальная копия @vip" aria-pressed="false">☆</button>
+      </header>
+      <div class="plate">
+        <h2 class="handle">@vip</h2>
+        <span class="length">3 символа <span class="dots" aria-hidden="true"><i class="lit"></i><i class="lit"></i><i class="lit"></i><i></i><i></i><i></i><i></i></span></span>
+      </div>
+      <div>
+        <span class="label">Стоимость</span>
+        <div class="valuation"><strong class="value"><span class="gem" aria-hidden="true">💎&#xfe0e;</span><span aria-label="1 500 кристаллов">1 500</span></strong><span class="delta crystal">Кристаллы</span></div>
+      </div>
+      <footer class="meta">Кристальная копия</footer>
+    </article>
+  </div>
+</main>
+<script>
+  document.querySelectorAll('.favorite').forEach(button => {
+    button.addEventListener('click', () => {
+      const selected = button.getAttribute('aria-pressed') === 'true';
+      button.setAttribute('aria-pressed', String(!selected));
+      button.textContent = selected ? '☆' : '★';
+    });
+  });
+
+  const cost = 850000;
+  const crystalChance = 5;
+  const examples = [
+    { handle: 'orbital', tier: 'Обычный', palette: 'common', chance: 62, rubles: 250000, crystals: 60 },
+    { handle: 'vector', tier: 'Редкий', palette: 'rare', chance: 26, rubles: 800000, crystals: 200 },
+    { handle: 'tokyo', tier: 'Эпический', palette: 'epic', chance: 10, rubles: 2000000, crystals: 500 },
+    { handle: 'vip', tier: 'Легенда', palette: 'legend', chance: 1.8, rubles: 6000000, crystals: 1500 },
+    { handle: 'n7', tier: 'Мифический', palette: 'mythic', chance: 0.18, rubles: 22000000, crystals: 5500 },
+    { handle: 'd', tier: 'Эксклюзив', palette: '', chance: 0.02, rubles: 90000000, crystals: 22500 }
+  ];
+  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const formatPrice = new Intl.NumberFormat('ru-RU');
+  const formatRubles = amount => formatPrice.format(amount) + ' ₽';
+  const odds = document.getElementById('roll-odds');
+  examples.forEach(example => {
+    const row = odds.insertRow();
+    [example.tier, formatPrice.format(example.chance) + '%', formatRubles(example.rubles), formatPrice.format(example.crystals)]
+      .forEach(entry => { row.insertCell().textContent = entry; });
+  });
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const rollButton = document.getElementById('roll-button');
+  const rollSkip = document.getElementById('roll-skip');
+  const rollStatus = document.getElementById('roll-status');
+  const rollResult = document.getElementById('roll-result');
+  const card = document.getElementById('legend-example').cloneNode(true);
+  card.removeAttribute('id');
+  card.querySelector('.favorite').remove();
+  card.className = 'card neutral';
+  rollResult.append(card);
+
+  const handle = card.querySelector('.handle');
+  const tier = card.querySelector('.tier').lastChild;
+  handle.textContent = '@•••••••';
+  tier.textContent = ' Поиск юза';
+  let balance = 85000000;
+  let finishRoll;
+
+  function drawExample() {
+    let remaining = Math.random() * 100;
+    return examples.find(example => (remaining -= example.chance) < 0) || examples.at(-1);
+  }
+
+  function showResult(example, isCrystal) {
+    card.className = ['card', example.palette, 'revealed'].filter(Boolean).join(' ');
+    tier.textContent = ' ' + example.tier;
+    handle.textContent = '@' + example.handle;
+    const length = example.handle.length;
+    const unit = length === 1 ? 'символ' : length < 5 ? 'символа' : 'символов';
+    card.querySelector('.length').firstChild.textContent = length + ' ' + unit + ' ';
+    card.querySelectorAll('.dots i').forEach((dot, index) => dot.classList.toggle('lit', index < length));
+    const value = card.querySelector('.value span:last-child');
+    value.textContent = isCrystal ? formatPrice.format(example.crystals) : formatRubles(example.rubles);
+    if (isCrystal) value.setAttribute('aria-label', value.textContent + ' кристаллов');
+    else value.removeAttribute('aria-label');
+    card.querySelector('.gem').hidden = !isCrystal;
+    const currency = card.querySelector('.delta');
+    currency.textContent = isCrystal ? 'Кристаллы' : 'Рубли';
+    currency.classList.toggle('crystal', isCrystal);
+    const version = isCrystal ? 'Кристальная копия' : 'Рублёвый юз';
+    card.querySelector('.meta').textContent = version;
+    rollStatus.textContent = '@' + example.handle + ' · ' + example.tier + ' · ' + version;
+    rollSkip.hidden = true;
+    rollButton.disabled = balance < cost;
+    rollButton.textContent = balance < cost ? 'Недостаточно рублей' : 'Крутить ещё за ' + formatRubles(cost);
+  }
+
+  rollSkip.addEventListener('click', () => {
+    finishRoll?.();
+    if (!rollButton.disabled) rollButton.focus();
+  });
+
+  rollButton.addEventListener('click', () => {
+    if (balance < cost) return;
+    const example = drawExample();
+    const isCrystal = Math.random() * 100 < crystalChance;
+    balance -= cost;
+    document.getElementById('roll-balance').textContent = formatRubles(balance);
+    if (motion.matches) {
+      showResult(example, isCrystal);
+      return;
+    }
+
+    rollButton.disabled = true;
+    rollButton.textContent = 'Крутим…';
+    rollSkip.hidden = false;
+    rollStatus.textContent = 'Идёт прокрутка';
+    card.className = 'card neutral';
+    tier.textContent = ' Поиск юза';
+    const started = performance.now();
+    const duration = 1150;
+    let nextSwap = 0;
+    let frame;
+    let blend;
+
+    finishRoll = () => {
+      clearTimeout(fallback);
+      cancelAnimationFrame(frame);
+      blend?.cancel();
+      finishRoll = null;
+      showResult(example, isCrystal);
+    };
+
+    function animate(now) {
+      const progress = (now - started) / duration;
+      if (progress >= 1) {
+        finishRoll();
+        return;
+      }
+      if (now >= nextSwap) {
+        const sample = Array.from({ length: 7 }, () => alphabet[Math.floor(Math.random() * alphabet.length)]);
+        handle.textContent = '@' + sample.join('');
+        const interval = 38 + 150 * progress * progress;
+        nextSwap = now + interval;
+        blend?.cancel();
+        blend = handle.animate([{ opacity: .81 }, { opacity: .85 }], {
+          duration: Math.min(125, interval * .9), easing: 'ease-out'
+        });
+      }
+      frame = requestAnimationFrame(animate);
+    }
+
+    const fallback = setTimeout(finishRoll, duration + 600);
+    frame = requestAnimationFrame(animate);
+  });
+</script>
+</body>
+</html>
