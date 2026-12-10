@@ -6,8 +6,11 @@
 <meta name="color-scheme" content="dark">
 <title>Крутка юзов — предпросмотр</title>
 <script>
-  if (new URLSearchParams(location.search).get('embedded') === '1') {
+  const embeddedMode = new URLSearchParams(location.search).get('embedded');
+  if (embeddedMode === '1') {
     document.documentElement.classList.add('embedded');
+  } else if (embeddedMode === 'main' || embeddedMode === 'live') {
+    document.documentElement.classList.add('main-stage');
   }
 </script>
 <style>
@@ -26,6 +29,9 @@
   h1 { margin: 0 0 20px; font-size: clamp(26px, 5vw, 40px); letter-spacing: -.045em; }
   .embedded main { padding-top: 12px; }
   .embedded h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .main-stage { background: transparent; }
+  .main-stage main { padding: 0; }
+  .main-stage main > :not(.roll-layout), .main-stage .roll-layout > :not(.roll-result) { display: none; }
   .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(8px, 2vw, 18px); }
   .card {
     --accent: #ff69b8;
@@ -234,6 +240,12 @@
   let balance = 85000000;
   let finishRoll;
 
+  function reportPreviewState(rolling) {
+    if (embeddedMode === 'main' && window.parent !== window) {
+      window.parent.postMessage({ type: 'username-preview-state', balance, rolling }, '*');
+    }
+  }
+
   function drawExample() {
     let remaining = Math.random() * 100;
     return examples.find(example => (remaining -= example.chance) < 0) || examples.at(-1);
@@ -261,6 +273,7 @@
     rollSkip.hidden = true;
     rollButton.disabled = balance < cost;
     rollButton.textContent = balance < cost ? 'Недостаточно рублей' : 'Крутить ещё за ' + formatRubles(cost);
+    reportPreviewState(false);
   }
 
   rollSkip.addEventListener('click', () => {
@@ -268,14 +281,13 @@
     if (!rollButton.disabled) rollButton.focus();
   });
 
-  rollButton.addEventListener('click', () => {
-    if (balance < cost) return;
-    const example = drawExample();
-    const isCrystal = Math.random() * 100 < crystalChance;
-    balance -= cost;
-    document.getElementById('roll-balance').textContent = formatRubles(balance);
-    if (motion.matches) {
+  function animateResult(example, isCrystal, instant = false) {
+    function reveal() {
       showResult(example, isCrystal);
+      if (embeddedMode === 'live') window.parent.postMessage({ type: 'username-live-finished' }, '*');
+    }
+    if (instant || motion.matches) {
+      reveal();
       return;
     }
 
@@ -283,6 +295,7 @@
     rollButton.textContent = 'Крутим…';
     rollSkip.hidden = false;
     rollStatus.textContent = 'Идёт прокрутка';
+    reportPreviewState(true);
     card.className = 'card neutral';
     tier.textContent = ' Поиск юза';
     const started = performance.now();
@@ -296,7 +309,7 @@
       cancelAnimationFrame(frame);
       blend?.cancel();
       finishRoll = null;
-      showResult(example, isCrystal);
+      reveal();
     };
 
     function animate(now) {
@@ -320,7 +333,53 @@
 
     const fallback = setTimeout(finishRoll, duration + 600);
     frame = requestAnimationFrame(animate);
+  }
+
+  rollButton.addEventListener('click', () => {
+    if (embeddedMode === 'live' || balance < cost || finishRoll) return;
+    const example = drawExample();
+    const isCrystal = Math.random() * 100 < crystalChance;
+    balance -= cost;
+    document.getElementById('roll-balance').textContent = formatRubles(balance);
+    animateResult(example, isCrystal);
   });
+
+  if (embeddedMode === 'main' && window.parent !== window) {
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent) return;
+      if (event.data?.type === 'username-preview-roll') rollButton.click();
+      if (event.data?.type === 'username-preview-skip') finishRoll?.();
+    });
+    reportPreviewState(false);
+  }
+
+  if (embeddedMode === 'live' && window.parent !== window) {
+    const palettes = ['common','rare','epic','legendary','mythic','exclusive'];
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent) return;
+      if (event.data?.type === 'username-preview-skip') {
+        finishRoll?.();
+        return;
+      }
+      if (event.data?.type !== 'username-live-card') return;
+      const { item, animate } = event.data;
+      if (!item) {
+        card.className = 'card neutral';
+        handle.textContent = '@•••••••';
+        tier.textContent = ' Поиск юза';
+        return;
+      }
+      const style = examples[palettes.indexOf(item.rarity)];
+      if (!style || typeof item.name !== 'string' || typeof item.price !== 'number') return;
+      const isCrystal = item.currency === 'crystals';
+      animateResult({
+        ...style,
+        handle: item.name,
+        [isCrystal ? 'crystals' : 'rubles']: item.price
+      }, isCrystal, !animate);
+    });
+    window.parent.postMessage({ type: 'username-live-ready' }, '*');
+  }
 </script>
 </body>
 </html>
