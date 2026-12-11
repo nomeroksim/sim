@@ -30,7 +30,7 @@ const sessions = botToken ? createSessionCodec(botToken) : null;
 const adminSessions = botToken ? createSessionCodec(botToken, "admin") : null;
 const launchTickets = botToken ? createLaunchTicketCodec(botToken) : null;
 const stars = starsHandler(botToken, projectUrl, databaseHeaders);
-const mutationActions = new Set(["roll", "save", "sell", "sell-many", "buy-pack", "buy-card", "market-list", "market-list-username", "market-buy", "market-cancel", "auction-create", "auction-bid", "auction-buyout", "auction-cancel", "rent-create", "rent-start", "rent-cancel", "rent-terminate", "pass-queue", "pass-use", "pass-task", "pass-equip", "pass-levels", "upgrade-play"]);
+const mutationActions = new Set(["skill-buy", "roll", "save", "sell", "sell-many", "buy-pack", "buy-card", "market-list", "market-list-username", "market-buy", "market-cancel", "auction-create", "auction-bid", "auction-buyout", "auction-cancel", "rent-create", "rent-start", "rent-cancel", "rent-terminate", "pass-queue", "pass-use", "pass-task", "pass-equip", "pass-levels", "upgrade-play"]);
 const profileActions = new Set(["profile", "link-profile", "activate-original"]);
 const storeActions = new Set(["store", "buy-pack", "buy-card"]);
 const duelActions = new Set(["duel-lobby", "duel-create", "duel-join", "duel-cancel"]);
@@ -267,7 +267,7 @@ Deno.serve(async (request) => {
       : blackjack ? "telegram_game_blackjack" : rating ? "telegram_game_rating"
       : support ? "game_support_telegram" : likes ? "telegram_game_profile_likes"
       : collector ? "telegram_game_collector_cards" : usernames ? "telegram_game_usernames"
-      : usernameRoll ? "telegram_game_username_roll"
+      : body.action === "skill-buy" ? "telegram_game_skill_buy" : usernameRoll ? "telegram_game_username_roll"
       : promo ? "telegram_game_redeem_promo" : numberOptions ? "telegram_game_number_options"
       : tags ? "telegram_game_tags" : album ? "telegram_game_album" : mythicArchive ? "telegram_game_mythic_archive"
       : assetCheck ? "telegram_game_asset_check"
@@ -289,8 +289,9 @@ Deno.serve(async (request) => {
       : usernames ? { p_telegram_id:String(playerId), p_action:body.action, p_request_id:body.requestId,
         p_args:body.action === "username-pin" ? {usernameId:body.usernameId,pinned:body.pinned,...scope}
           : {usernameIds:body.usernameIds,expectedCredit:body.expectedCredit,...scope} }
+      : body.action === "skill-buy" ? {p_id:String(playerId),p_scope:scope.walletScope ?? "preview",p_skill:body.skill,p_rank:body.rank}
       : usernameRoll ? { p_telegram_id:String(playerId), p_action:body.action,
-        p_request_id:mutation ? body.requestId : null, p_args:{usernameId:body.usernameId,...scope} }
+        p_request_id:mutation ? body.requestId : null, p_args:{usernameId:body.usernameId,count:body.count,...scope} }
       : promo ? { p_telegram_id:String(playerId), p_action:body.action, p_request_id:body.requestId,
         p_args:{code:body.code.trim().toUpperCase(),...scope} }
       : numberOptions ? { p_telegram_id:String(playerId), p_action:body.action, p_request_id:body.requestId,
